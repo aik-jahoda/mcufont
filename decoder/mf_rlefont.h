@@ -7,8 +7,9 @@
 
 #include "mf_font.h"
 
-/* Versions of the RLE font format that are supported. */
-#define MF_RLEFONT_VERSION_4_SUPPORTED 1
+/* Versions of the RLE font format that are supported.
+ * Version 5 stores the per-glyph width as 16 bits instead of 8. */
+#define MF_RLEFONT_VERSION_5_SUPPORTED 1
 
 /* Structure for a range of characters. This implements a sparse storage of
  * character indices, so that you can e.g. pick a 100 characters in the middle

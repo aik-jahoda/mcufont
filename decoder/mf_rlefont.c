@@ -266,7 +266,8 @@ uint16_t mf_rlefont_render_character(const struct mf_font_s *font,
     if (!p)
         return 0;
 
-    width = pgm_read_byte(p++);
+    width = pgm_read_byte(p) | ((uint16_t)pgm_read_byte(p + 1) << 8);
+    p += 2;
     while (rstate.y < rstate.y_end)
     {
         write_glyph_codeword((struct mf_rlefont_s*)font, &rstate, pgm_read_byte(p++));
@@ -283,5 +284,5 @@ uint16_t mf_rlefont_character_width(const struct mf_font_s *font,
     if (!p)
         return 0;
 
-    return pgm_read_byte(p);
+    return pgm_read_byte(p) | ((uint16_t)pgm_read_byte(p + 1) << 8);
 }
