@@ -18,6 +18,7 @@
 #include "ccfixes.hh"
 #include "gb2312_in_ucs2.h"
 #include "verbose.hh"
+#include "charset.hh"
 
 using namespace mcufont;
 
@@ -85,12 +86,23 @@ enum status_t
 
 static status_t cmd_import_ttf(const std::vector<std::string> &args)
 {
-    if (args.size() != 3 && args.size() != 4)
+    if (args.size() < 3)
         return STATUS_INVALID;
 
     std::string src = args.at(1);
     int size = std::stoi(args.at(2));
-    bool bw = (args.size() == 4 && args.at(3) == "bw");
+    bool bw = (args.size() >= 4 && args.at(3) == "bw");
+
+    std::set<int> charset;
+    try
+    {
+        charset = parse_charset(args, bw ? 4 : 3);
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << e.what() << std::endl;
+        return STATUS_ERROR;
+    }
     std::string dest = strip_extension(src) + std::to_string(size) + (bw ? "bw" : "") + ".dat";
     std::ifstream infile(src);
 
@@ -102,7 +114,8 @@ static status_t cmd_import_ttf(const std::vector<std::string> &args)
 
     std::cout << "Importing " << src << " to " << dest << std::endl;
 
-    std::unique_ptr<DataFile> f = LoadFreetype(infile, size, bw);
+    std::unique_ptr<DataFile> f = LoadFreetype(infile, size, bw,
+                                               charset.empty() ? nullptr : &charset);
 
     mcufont::rlefont::init_dictionary(*f);
 
@@ -147,34 +160,14 @@ static status_t cmd_filter(const std::vector<std::string> &args)
         return STATUS_INVALID;
 
     std::set<int> allowed;
-
-    // Parse arguments
-    for (size_t i = 2; i < args.size(); i++)
+    try
     {
-        std::string s = args.at(i);
-        size_t pos = s.find('-');
-        if (pos == std::string::npos)
-        {
-            if(s == "gb2312") {
-                allowed.insert(
-                    &gb2312_in_ucs2_codetable[0],
-                    &gb2312_in_ucs2_codetable[sizeof(gb2312_in_ucs2_codetable)/sizeof(gb2312_in_ucs2_codetable[0])]);
-            } else {
-                // Single char
-                allowed.insert(std::stoi(s, nullptr, 0));
-            }
-        }
-        else
-        {
-            // Range
-            int start = std::stoi(s.substr(0, pos), nullptr, 0);
-            int end = std::stoi(s.substr(pos + 1), nullptr, 0);
-
-            for (int j = start; j <= end; j++)
-            {
-                allowed.insert(j);
-            }
-        }
+        allowed = parse_charset(args, 2);
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << e.what() << std::endl;
+        return STATUS_ERROR;
     }
 
     std::string src = args.at(1);
@@ -440,7 +433,11 @@ static const char *usage_msg =
     "   -v, --verbose                        Print progress while importing and optimizing.\n"
     "\n"
     "Commands for importing:\n"
-    "   import_ttf <ttffile> <size> [bw]     Import a .ttf font into a data file.\n"
+    "   import_ttf <ttffile> <size> [bw] [range] ...\n"
+    "                                        Import a .ttf font into a data file.\n"
+    "                                        With ranges, only those characters are\n"
+    "                                        rasterized -- much faster than importing\n"
+    "                                        the whole face and filtering afterwards.\n"
     "   import_bdf <bdffile>                 Import a .bdf font into a data file.\n"
     "\n"
     "Commands for inspecting and editing data files:\n"
